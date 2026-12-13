@@ -1,0 +1,28 @@
+{
+  "name": "waveband-sdr",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "wasm": "cargo build --release --target wasm32-unknown-unknown && wasm-bindgen target/wasm32-unknown-unknown/release/receiver.wasm --target web --out-dir pkg",
+    "build": "npm run wasm && vite build && node standalone.mjs",
+    "dev": "npm run wasm && vite",
+    "start": "vite preview",
+    "test": "cargo test && npm run build && node tests/check.mjs",
+    "check": "svelte-check --tsconfig ./tsconfig.json",
+    "test:browser": "npm run build && node tests/browser.mjs"
+  },
+  "dependencies": {
+    "leaflet": "1.9.3",
+    "lucide-static": "0.331.0",
+    "svelte": "5.57.3"
+  },
+  "devDependencies": {
+    "@sveltejs/vite-plugin-svelte": "7.3.1",
+    "@types/leaflet": "1.9.17",
+    "playwright": "1.61.1",
+    "svelte-check": "4.7.8",
+    "typescript": "6.0.3",
+    "vite": "8.1.3"
+  }
+}
