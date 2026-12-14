@@ -20,15 +20,16 @@
     const step = s.settings.step[s.mode] === 8.333 ? 25 / 3 : s.settings.step[s.mode]
     s.tune(Math.round((view + (xAt(e) - 0.5) * bandwidth * 1000) / step) * step)
   }
+  // Waterfall stops in 5 dB steps above the FFT noise floor, starting at +5 dB.
   const colors = [
-    [8, 12, 31],
-    [17, 25, 74],
-    [29, 47, 129],
-    [34, 83, 196],
-    [24, 157, 226],
-    [49, 228, 221],
-    [167, 250, 114],
-    [252, 247, 117],
+    [0, 0, 0],
+    [24, 66, 155],
+    [19, 141, 238],
+    [36, 214, 236],
+    [75, 242, 175],
+    [179, 250, 94],
+    [255, 236, 91],
+    [255, 252, 211],
   ]
   const palette = Array.from({ length: 256 }, (_, i) => {
     const k = (i / 255) * (colors.length - 1),
@@ -40,7 +41,7 @@
       timer = 0,
       prev = '',
       prevMarker = '',
-      last: Float32Array | null = null
+      last: typeof s.spectrum = null
     const wf = document.createElement('canvas'),
       wc = wf.getContext('2d')!
     let profile = new Float32Array(),
@@ -73,19 +74,27 @@
       }
       return level
     }
+    function binAt(x: number) {
+      const hz = (view - s.center) * 1000 + (x - 0.5) * bandwidth * 1e6
+      return Math.floor(1024 + (2048 * hz) / s.rate)
+    }
     function row(y: number) {
       const line = wc.createImageData(wf.width, 1),
         pixels = line.data
+      let start = binAt(0)
       for (let i = 0; i < wf.width; i++) {
-        const x = i / wf.width,
-          b = profile[Math.floor(x * profile.length)]
-        const v = s.demo
-          ? b * (0.72 + 0.33 * Math.random()) +
-            0.135 * Math.random() +
-            0.035 * Math.sin(i * 0.89) +
-            0.017 * Math.sin(i * 3.2)
-          : b
-        const color = palette[Math.max(0, Math.min(255, Math.floor(v * 285)))]
+        let db = 0
+        if (s.demo) {
+          const b = profile[Math.floor((i / wf.width) * profile.length)]
+          db = (b - 0.12) * (48 + 12 * Math.random()) + 3 * (Math.random() - 0.5)
+        } else if (last) {
+          // Keep narrow carriers even when several FFT bins share a phone pixel.
+          const end = binAt((i + 1) / wf.width)
+          for (let j = start; j < Math.max(start + 1, end); j++)
+            db = Math.max(db, last.bins[j] - last.floor)
+          start = end
+        }
+        const color = palette[Math.max(0, Math.min(255, Math.floor(((db - 5) * 255) / 35)))]
         pixels.set(color, i * 4)
         pixels[i * 4 + 3] = 255
       }
@@ -116,7 +125,11 @@
         profile = new Float32Array(Math.max(w, 820))
         sweep = new Float32Array(profile.length)
         if (s.demo) for (let i = 0; i < profile.length; i++) profile[i] = preview(i / profile.length)
-        if (waterfall && s.demo) for (let y = 0; y < wf.height; y++) row(y)
+        if (waterfall) {
+          wc.fillStyle = '#000'
+          wc.fillRect(0, 0, wf.width, wf.height)
+          if (s.demo) for (let y = 0; y < wf.height; y++) row(y)
+        }
       }
       ctx.clearRect(0, 0, w, h)
       ctx.fillStyle = '#101419'
@@ -124,9 +137,8 @@
       const path = new Path2D()
       for (let i = 0; i < profile.length; i++) {
         if (!s.demo) {
-          const hz = (view - s.center) * 1000 + (i / profile.length - 0.5) * bandwidth * 1e6
-          const bin = Math.floor(1024 + (2048 * hz) / s.rate)
-          profile[i] = last ? Math.max(0, Math.min(1, (last[bin] + 100) / 80)) : 0
+          const bin = binAt(i / profile.length)
+          profile[i] = last ? Math.max(0, Math.min(1, (last.bins[bin] + 100) / 80)) : 0
         }
         const noise = s.demo
           ? (Math.random() - 0.5) * 0.14 + (Math.random() - 0.5) * (0.09 + profile[i] * 0.21)

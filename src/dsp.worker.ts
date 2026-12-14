@@ -26,7 +26,8 @@ onmessage = async ({ data }: { data: Config & { bytes?: ArrayBuffer } }) => {
   const now = Date.now()
   if (mode < 2) rx.tune(data.offsetHz, mode === 1 && data.wideAM)
   rx.process(new Uint8Array(bytes), format, mode, volume, sql, nr, voice, now)
-  const spectrum = mode < 2 && now - last >= 50 ? rx.spectrum() : null
+  const spectrum =
+    mode < 2 && now - last >= 50 ? { bins: rx.spectrum(), floor: rx.noise_floor() } : null
   if (spectrum) last = now
   const hits = scan
     ? rx.scan(mode === 1, mode === 1 ? data.spacing : 100000, mode === 1 ? data.radius : 700000)

@@ -104,7 +104,7 @@ export class Session {
     return Math.round(this.center * 1000) + (this.mode === 1 ? 62500 : 0)
   }
   progress = $state(0)
-  spectrum = $state.raw<Float32Array | null>(null)
+  spectrum = $state.raw<{ bins: Float32Array; floor: number } | null>(null)
   toast = $state('')
   hardware?: Hardware
   private audio?: AudioContext

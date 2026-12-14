@@ -283,6 +283,9 @@ impl Receiver {
     pub fn spectrum(&self) -> Vec<f32> {
         self.fft.power.iter().map(|&p| db(p)).collect()
     }
+    pub fn noise_floor(&self) -> f32 {
+        self.fft.floor
+    }
     pub fn level(&self) -> f32 {
         self.level
     }

@@ -269,7 +269,13 @@ const config = {
 }
 for (let i = 0; i < 28; i++) {
   await onmessage({ data: { ...config, bytes: signal(1, -62500, 65, block, i * block).buffer } })
-  if (i === 0) assert.equal(last.spectrum.length, 2048)
+  if (i === 0) {
+    const { bins, floor } = last.spectrum
+    assert.equal(bins.length, 2048)
+    assert.equal(floor, bins.slice().sort()[512])
+    assert(bins.filter((db) => db <= floor + 5).length > bins.length * 0.95)
+    assert(bins[1024] - floor > 40)
+  }
 }
 assert(last.hits.includes(0))
 assert(tone(last.pcm, 1000) > 0.04)
