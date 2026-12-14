@@ -87,7 +87,7 @@
   function switchTab(n: number) {
     hist = n === 3
     if (!hist) {
-      s.setMode(n === 0 ? (s.mode < 2 ? s.mode : 0) : n + 1)
+      s.setMode(n === 0 ? s.radioMode : n + 1)
       if (s.demo && n > 0) s.pause()
     }
   }

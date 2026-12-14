@@ -81,7 +81,8 @@ export class Session {
     store('en', value)
   }
   t = (zh: string, en: string) => (this.en ? en : zh)
-  mode = $state(0)
+  radioMode = read<number>('radioMode', 0) === 1 ? 1 : 0
+  mode = $state(this.radioMode)
   frequencies = $state(read('frequencies', [98100, 121500, 162000, 1090000]))
   freq = $derived(this.frequencies[this.mode])
   settings = $state({ ...defaults(), ...read('settings', {}) })
@@ -95,7 +96,7 @@ export class Session {
   snr = $state(32)
   scan = $state(false)
   hits = $state<{ freq: number; power: number; time: number }[]>([])
-  center = $state(this.frequencies[0])
+  center = $state(this.freq)
   // Frequencies in the UI are kHz. Compare integer Hz so the endpoints are inclusive.
   dial = $derived(this.scan && this.mode === 0 ? this.center : this.freq)
   offsetHz = $derived(Math.round((this.dial - this.center) * 1000))
@@ -155,6 +156,10 @@ export class Session {
     if (this.mode === mode) return
     this.stopScan()
     this.mode = mode
+    if (mode < 2 && mode !== this.radioMode) {
+      this.radioMode = mode
+      store('radioMode', mode)
+    }
     if (this.playing && mode < 2) this.sound()
     this.hits = []
     this.retune(true)
