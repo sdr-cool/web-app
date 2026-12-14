@@ -4,11 +4,11 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "wasm": "cargo build --release --target wasm32-unknown-unknown && wasm-bindgen target/wasm32-unknown-unknown/release/receiver.wasm --target web --out-dir pkg",
+    "wasm": "cargo build --locked --release --target wasm32-unknown-unknown && wasm-bindgen target/wasm32-unknown-unknown/release/receiver.wasm --target web --out-dir pkg",
     "build": "npm run wasm && vite build && node standalone.mjs",
     "dev": "npm run wasm && vite",
     "start": "vite preview",
-    "test": "cargo test && npm run build && node tests/check.mjs",
+    "test": "cargo test --locked && npm run build && node tests/check.mjs",
     "check": "svelte-check --tsconfig ./tsconfig.json",
     "test:browser": "npm run build && node tests/browser.mjs"
   },

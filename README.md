@@ -60,6 +60,20 @@ npm run dev
 
 `src/lib.rs` 包含采样转换、FFT、检测、解调、滤波、自动增益、静噪和 PCM 输出。`src/packets.rs` 负责 AIS、Mode S 和位置解码。`src/dsp.worker.ts` 连接 WASM，`src/session.svelte.ts` 协调 USB、状态和 Web Audio 播放。
 
+## 通过 GitHub Actions 部署到 Cloudflare
+
+[部署工作流](.github/workflows/cloudflare.yml) 使用 Cloudflare Workers Static Assets，发布 `dist/`。默认 Worker 名称是 `sdr-cool-web-app`，由 [wrangler.jsonc](wrangler.jsonc) 设置。首次部署前确认目标账户中没有其他同名项目。部署使用账户的 `workers.dev` 子域名，工作流不会修改 `sdr.cool` 的 DNS 或绑定自定义域名。
+
+1. 在 Cloudflare 的 Workers & Pages 中确认已设置 `workers.dev` 子域名。按 [Cloudflare 的 GitHub Actions 指南](https://developers.cloudflare.com/workers/ci-cd/external-cicd/github-actions/) 创建 API 令牌，使用 **Edit Cloudflare Workers** 模板，将权限范围限制到目标账户。
+2. 在 GitHub 仓库 **Settings → Secrets and variables → Actions → New repository secret** 中添加 `CLOUDFLARE_ACCOUNT_ID`（账户 ID）和 `CLOUDFLARE_API_TOKEN`（API 令牌）。不要把令牌写入仓库或前端环境变量。
+3. 推送到 `main`，或在 **Actions → Deploy sdr.cool to Cloudflare → Run workflow** 选择 `main`。提交到 `main` 的拉取请求只构建和测试。首次运行会编译并缓存 wasm-bindgen CLI。
+
+GitHub runner 从 `Cargo.lock` 读取 wasm-bindgen 的精确版本，安装 `wasm32-unknown-unknown` 编译目标，再通过 `npm test` 生成 `pkg/`，构建和测试网站。无需提交生成目录。信号解码在用户浏览器的 Web Worker 中运行。
+
+Vite 为 WASM 和 DSP Worker 生成带内容哈希的文件名。[静态响应头](public/_headers) 为 WASM 指定 `application/wasm`，并要求首页和 Service Worker 重新验证缓存。部署前检查产物和离线缓存清单，部署后检查公开 URL 的 WASM 类型、二进制内容以及两个 Worker 的引用。如果部署后检查失败，该版本可能已发布，工作流不会自动回滚。
+
+本地可在 `npm test` 后运行 `node tests/cloudflare.mjs` 检查产物，或运行 `node tests/cloudflare.mjs https://你的站点地址` 将已发布资源与本次构建比对。使用 `npx wrangler@4.163.0 deploy --dry-run --config wrangler.jsonc` 可预检 Cloudflare 配置，无需上传。
+
 ## 资料与许可
 
 RTL 驱动从 @sdr.cool/rtlsdrjs 0.1.0 的 Apache-2.0 源码改为 ES 模块，并修正了 USB 读取错误的传递。许可见 public/RTL-LICENSE.txt。图标及地图组件许可见 public/LUCIDE-LICENSE.txt 和 public/LEAFLET-LICENSE.txt。

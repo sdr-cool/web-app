@@ -1,0 +1,80 @@
+name: Deploy sdr.cool to Cloudflare
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cloudflare-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Set up Rust and determine the matching wasm-bindgen CLI
+        id: rust
+        run: |
+          rustup toolchain install stable --profile minimal --target wasm32-unknown-unknown
+          rustup default stable
+          python3 - <<'PY' >> "$GITHUB_OUTPUT"
+          import tomllib
+          with open("Cargo.lock", "rb") as lock:
+              packages = tomllib.load(lock)["package"]
+          version, = [p["version"] for p in packages if p["name"] == "wasm-bindgen"]
+          print(f"bindgen={version}")
+          PY
+          echo "$RUNNER_TEMP/wasm-bindgen/bin" >> "$GITHUB_PATH"
+
+      - name: Cache wasm-bindgen CLI
+        id: cli
+        uses: actions/cache@v5
+        with:
+          path: ${{ runner.temp }}/wasm-bindgen/bin
+          key: wasm-bindgen-${{ runner.os }}-${{ runner.arch }}-${{ steps.rust.outputs.bindgen }}
+
+      - name: Install wasm-bindgen CLI
+        if: steps.cli.outputs.cache-hit != 'true'
+        env:
+          VERSION: ${{ steps.rust.outputs.bindgen }}
+        run: cargo install wasm-bindgen-cli --locked --version "=$VERSION" --root "$RUNNER_TEMP/wasm-bindgen"
+
+      - name: Build and test Rust, browser WASM and Svelte
+        run: |
+          wasm-bindgen --version
+          npm ci
+          npm test
+          npm run check
+          node tests/cloudflare.mjs
+
+      - name: Deploy static assets
+        id: deploy
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        uses: cloudflare/wrangler-action@v4
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          wranglerVersion: '4.163.0'
+          command: deploy --config wrangler.jsonc
+
+      - name: Check published WASM and worker
+        if: steps.deploy.outcome == 'success'
+        env:
+          DEPLOY_URL: ${{ steps.deploy.outputs.deployment-url }}
+        run: node tests/cloudflare.mjs "$DEPLOY_URL"
